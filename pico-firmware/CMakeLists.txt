@@ -41,7 +41,8 @@ pico_set_linker_script_var(pocl_pico_fw SCRATCH_X_ORIGIN ${POCL_PICO_STACK1_STAR
 pico_set_linker_script_var(pocl_pico_fw SCRATCH_X_LENGTH ${POCL_PICO_FWSTACK_SIZE})
 # スタックの大きさ。リンカは、この大きさの領域を SCRATCH_Y と SCRATCH_X に確保する
 target_compile_definitions(pocl_pico_fw PRIVATE
-  PICO_STACK_SIZE=${POCL_PICO_FWSTACK_SIZE} PICO_CORE1_STACK_SIZE=${POCL_PICO_FWSTACK_SIZE})
+  PICO_STACK_SIZE=${POCL_PICO_FWSTACK_SIZE}
+  PICO_CORE1_STACK_SIZE=${POCL_PICO_FWSTACK_SIZE})
 
 pico_add_extra_outputs(pocl_pico_fw)
 target_link_options(pocl_pico_fw PRIVATE "LINKER:--print-memory-usage")

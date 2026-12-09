@@ -100,8 +100,8 @@ exec_here (uint32_t fn, uint32_t a0, uint32_t a1)
 
   paint (lo, hi);
   fault[core].valid = 0;
-  /* 書き込んだ機械語を実行する前に、書き込みの完了を待ち、先読みした命令を捨てる（第 6 章）。
-   * SDK の __isb() は、Cortex-M33 では ISB、Hazard3 では fence.i になる */
+  /* 書いた機械語を実行する前の命令（第 6 章）。
+   * SDK の __isb() は、Cortex-M33 では ISB、Hazard3 では fence.i */
   __dsb ();
   __isb ();
   r.result = pico_call_on_kstack (fn, a0, a1, hi, lo, &pico_saved_sp[core]);

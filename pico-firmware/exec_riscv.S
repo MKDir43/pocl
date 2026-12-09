@@ -44,15 +44,15 @@ pico_call_on_kstack:
         csrr    t0, RVCSR_MEICONTEXT_OFFSET
         sw      t0, OFF_MEICONTEXT(sp)
         sw      sp, 0(a5)
-        csrw    mscratch, sp            /* 例外のときは、この SP に戻る */
+        csrw    mscratch, sp            /* 例外のときに戻る SP */
         mv      t0, a0
         mv      a0, a1
         mv      a1, a2
-        mv      sp, a3                  /* カーネルのスタックに切り替える */
-        csrsi   RVCSR_PMPCFGM0_OFFSET, 1 /* 番人の領域を、M モードにも効かせる */
+        mv      sp, a3                  /* カーネルのスタックへ */
+        csrsi   RVCSR_PMPCFGM0_OFFSET, 1 /* 番人を M モードにも */
         jalr    t0
-        csrci   RVCSR_PMPCFGM0_OFFSET, 1 /* 番人の領域を外す */
-        csrrw   sp, mscratch, zero      /* sp = ファームウェアの SP、mscratch = 0 */
+        csrci   RVCSR_PMPCFGM0_OFFSET, 1 /* 番人を外す */
+        csrrw   sp, mscratch, zero      /* SP を戻し、0 にする */
         /* そのまま pico_call_abort へ進む */
 
 /* 例外から戻る先。sp は、pico_call_on_kstack が退避した直後の値に戻っている */
@@ -83,18 +83,18 @@ pico_call_abort:
         .global isr_riscv_machine_exception
         .type isr_riscv_machine_exception, %function
 isr_riscv_machine_exception:
-        csrrw   sp, mscratch, sp        /* sp = ファームウェアの SP（カーネルの外なら 0） */
+        csrrw   sp, mscratch, sp        /* カーネルの外なら 0 */
         beqz    sp, 1f
-        csrci   RVCSR_PMPCFGM0_OFFSET, 1 /* 番人の領域を外し、ファームウェアのスタックを使えるようにする */
+        csrci   RVCSR_PMPCFGM0_OFFSET, 1 /* 番人を外す */
         csrw    mscratch, zero
         .option push
         .option norelax
-        la      gp, __global_pointer$   /* カーネルが gp を変えていても、C の関数を呼べるようにする */
+        la      gp, __global_pointer$   /* C の関数のための gp */
         .option pop
         csrr    a0, mcause
         csrr    a1, mepc
         call    pico_kernel_fault       /* 例外を記録する */
-        /* mret で pico_call_abort へ戻る。MIE（割り込みの許可）は、カーネルを呼ぶ前の値に戻す */
+        /* mret で pico_call_abort へ戻る。MIE は、カーネルを呼ぶ前の値に戻す */
         lw      t0, OFF_MSTATUS(sp)
         andi    t0, t0, RVCSR_MSTATUS_MIE_BITS
         slli    t0, t0, 4               /* MIE（ビット 3）を MPIE（ビット 7）の位置へ */
@@ -108,7 +108,7 @@ isr_riscv_machine_exception:
         csrw    RVCSR_MEICONTEXT_OFFSET, t0
         la      t0, pico_call_abort
         csrw    mepc, t0
-        li      a0, 0                   /* 関数の返り値は 0 */
+        li      a0, 0                   /* 返り値は 0 */
         mret
 1:
         /* ファームウェア自身の例外。sp と mscratch を元に戻してから、C の関数で処理する */

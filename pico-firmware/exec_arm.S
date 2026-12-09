@@ -20,22 +20,21 @@
         .type pico_call_on_kstack, %function
         .thumb_func
 pico_call_on_kstack:
-        push    {r3-r11, lr}            /* 10 語。r3 は、MSP を 8 バイト境界に保つための詰め物 */
+        /* 10 語。r3 は、MSP を 8 バイト境界に保つための詰め物 */
+        push    {r3-r11, lr}
         vpush   {s16-s31}               /* 浮動小数点の callee-saved レジスタ */
         ldr     r4, [sp, #104]          /* sp_limit（40 + 64 バイト上） */
         ldr     r5, [sp, #108]          /* saved_msp */
         mov     r6, sp
         str     r6, [r5]                /* 例外のときは、この MSP に戻る */
-        msr     psplim, r4
-        msr     psp, r3
+        msr     psplim, r4              /* カーネルのスタックの下端 */
+        msr     psp, r3                 /* カーネルのスタックの上端 */
         mrs     r4, control
-        orr     r4, r4, #2              /* CONTROL.SPSEL = 1：スレッドモードで PSP を使う */
-        /* CONTROL.FPCA = 0：浮動小数点の文脈を持たずに始める。上の vpush で 1 になっている。
-         * 1 のままだと、割り込みのたびに PSP へ積む例外フレームが 32 バイトから 104 バイトになる */
-        bic     r4, r4, #4
+        orr     r4, r4, #2              /* SPSEL = 1：PSP を使う */
+        bic     r4, r4, #4              /* FPCA = 0：浮動小数点の文脈なし */
         msr     control, r4
         isb
-        orr     r4, r0, #1              /* Thumb 命令の関数として呼ぶ（最下位ビットを 1 にする） */
+        orr     r4, r0, #1              /* Thumb の関数として呼ぶ */
         mov     r0, r1
         mov     r1, r2
         blx     r4
@@ -45,7 +44,9 @@ pico_call_on_kstack:
         isb
         /* そのまま pico_call_abort へ進む */
 
-/* 例外から戻る先。MSP は、pico_call_on_kstack が退避した直後の値に戻っている */
+/* 例外から戻る先。MSP は、pico_call_on_kstack が退避した直後の値に戻っている。
+ * CONTROL.FPCA を 0 にしておくと、カーネルが浮動小数点を使わない限り、割り込みのたびに
+ * PSP へ積む例外フレームは 32 バイトで済む（1 のままだと 104 バイト） */
         .global pico_call_abort
         .type pico_call_abort, %function
         .thumb_func
@@ -71,27 +72,27 @@ isr_memmanage:
 isr_busfault:
         .thumb_func
 isr_usagefault:
-        tst     lr, #4                  /* EXC_RETURN.SPSEL：1 なら PSP（カーネル）で起きた */
+        tst     lr, #4                  /* PSP（カーネル）で起きたか */
         beq     1f
-        mov     r4, lr                  /* カーネルの r4 は捨てる。pico_call_abort が元に戻す */
+        mov     r4, lr                  /* EXC_RETURN */
         mrs     r0, psp
-        bl      pico_kernel_fault       /* 例外を記録し、保存した MSP の値を返す */
+        bl      pico_kernel_fault       /* 記録し、保存した MSP を返す */
         /* 偽の例外フレーム（r0〜r3、r12、lr、pc、xPSR の 8 語）を、保存した MSP のすぐ下に作る。
          * C の関数から戻った後なので、このハンドラが使ったスタックとは重ならない */
         sub     r0, r0, #32
         movs    r1, #0
         movs    r2, #0
-        strd    r1, r2, [r0, #0]        /* r0 = 0（関数の返り値）、r1 */
+        strd    r1, r2, [r0, #0]        /* r0 = 0（返り値）、r1 */
         strd    r1, r2, [r0, #8]        /* r2、r3 */
         strd    r1, r2, [r0, #16]       /* r12、lr */
         ldr     r1, =pico_call_abort
-        bic     r1, r1, #1              /* 例外フレームの pc は、最下位ビットを 0 にする */
-        mov     r2, #0x01000000         /* xPSR：T ビット（Thumb）だけを 1 にする */
+        bic     r1, r1, #1              /* pc の最下位ビットは 0 */
+        mov     r2, #0x01000000         /* xPSR：T ビットだけ 1 */
         strd    r1, r2, [r0, #24]
         msr     msp, r0
-        orr     r4, r4, #0x10           /* EXC_RETURN.FType = 1：浮動小数点のレジスタのないフレーム */
-        bic     r4, r4, #0x4            /* EXC_RETURN.SPSEL = 0：MSP のフレームから戻る */
-        bx      r4                      /* スレッドモードの pico_call_abort へ戻る */
+        orr     r4, r4, #0x10           /* FType = 1：浮動小数点なし */
+        bic     r4, r4, #0x4            /* SPSEL = 0：MSP から戻る */
+        bx      r4                      /* pico_call_abort へ */
 1:
         /* ファームウェア自身の例外。MSP の上限を外してから、C の関数で処理する */
         movs    r0, #0

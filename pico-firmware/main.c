@@ -181,9 +181,9 @@ handle (const struct pocl_pico_cmd *cmd)
 int
 main (void)
 {
-  exec_init_core ();
-  exec_launch_core1 ();
-  copy_init ();
+  exec_init_core ();    /* core0 の例外とスタックの準備 */
+  exec_launch_core1 (); /* core1 を起動する */
+  copy_init ();         /* DMA のチャネルを 1 つ確保する */
   usbd_init ();
   for (;;)
     {

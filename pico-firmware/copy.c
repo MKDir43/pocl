@@ -26,15 +26,15 @@ copy_init (void)
 static void
 dma_copy (uint32_t dst, uint32_t src, uint32_t len)
 {
-  /* 3 つとも 4 の倍数なら 32 ビットずつ、そうでなければ 8 ビットずつ転送する */
+  /* 3 つとも 4 の倍数なら 32 ビットずつ、それ以外は 8 ビットずつ */
   bool word = ((dst | src | len) & 3) == 0;
   dma_channel_config c = dma_channel_get_default_config (dma_ch);
   channel_config_set_transfer_data_size (&c, word ? DMA_SIZE_32 : DMA_SIZE_8);
   channel_config_set_read_increment (&c, true);
   channel_config_set_write_increment (&c, true);
   /* 既定の設定：DREQ_FORCE（待たずに転送する）、チェーンなし */
-  dma_channel_configure (dma_ch, &c, (void *)dst, (const void *)src, word ? len / 4 : len,
-                         true);
+  dma_channel_configure (dma_ch, &c, (void *)dst, (const void *)src,
+                         word ? len / 4 : len, true);
   dma_channel_wait_for_finish_blocking (dma_ch);
 }
 

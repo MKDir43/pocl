@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.13)
+set(PICO_BOARD pico2)
+include(pico_sdk_import.cmake)
+project(sram_hello C CXX ASM)
+pico_sdk_init()
+add_executable(sram_hello main.c)
+target_link_libraries(sram_hello pico_stdlib)
+pico_enable_stdio_usb(sram_hello 1)
+pico_enable_stdio_uart(sram_hello 0)
+# フラッシュを使わず、SRAMに置いてSRAMから実行する
+pico_set_binary_type(sram_hello no_flash)
+pico_add_extra_outputs(sram_hello)

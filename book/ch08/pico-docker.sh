@@ -4,7 +4,7 @@
 # フォークのソースの全体を、ホストと同じパスに渡す。
 # ファームウェア（pico-firmware/）と本章のスクリプト（book/ch08/）を、どちらも使うため
 set -e
-IMAGE=pico-tools:2.3.1
+IMAGE=pico-tools-rv:2.3.1  # docker/Dockerfile（第 7 章のイメージに RISC-V のツールチェーンを足したもの）
 SRC=$(cd "$(dirname "$0")/../.." && pwd)
 TTY=; [ -t 0 ] && [ -t 1 ] && TTY=-it
 exec docker run --rm $TTY -e PYTHONDONTWRITEBYTECODE=1 \

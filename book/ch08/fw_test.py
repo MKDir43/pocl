@@ -13,11 +13,17 @@ d = PicoDevice()
 info = d.info()
 print(f"arch {'RISC-V' if info['arch'] else 'Arm'}, chip rev {info['chip_rev']}, "
       f"clk_sys {info['clk_sys_hz']} Hz, protocol {info['protocol_version']}")
-for name in ("fw", "stack0", "code", "heap", "stack1"):
+for name in ("fw", "stack0", "kstack0", "code", "heap", "stack1", "kstack1"):
     if name == "fw":
         lo, hi = info["fw_start"], info["fw_limit"]
         print(f"  {name:7s} {lo:08x}-{hi:08x} ({(hi - lo) // 1024:3d} KB), used up to {info['fw_used_end']:08x}"
               f" ({info['fw_used_end'] - lo} bytes)")
+        continue
+    if name.startswith("kstack"):
+        # カーネルのスタックは、ファームウェアのスタック（リンカが置いた 4 KB）のすぐ上
+        lo = info[f"stack{name[-1]}_top"]
+        hi = lo + info["kstack_size"]
+        print(f"  {name:7s} {lo:08x}-{hi:08x} ({(hi - lo) // 1024:3d} KB)")
         continue
     lo = info[f"{name}_bottom" if name.startswith("stack") else f"{name}_start"]
     hi = info[f"{name}_top" if name.startswith("stack") else f"{name}_end"]
@@ -39,6 +45,7 @@ for name, addr, size in (("code", info["code_start"], info["code_end"] - info["c
 print("errors:")
 cases = (("WRITE into firmware", CMD_WRITE, (info["fw_start"], 64), bytes(64), 0),
          ("WRITE into stack0", CMD_WRITE, (info["stack0_bottom"], 64), bytes(64), 0),
+         ("WRITE into kstack1", CMD_WRITE, (info["stack1_top"], 64), bytes(64), 0),
          ("WRITE past heap end", CMD_WRITE, (info["heap_end"] - 32, 64), bytes(64), 0),
          ("READ past SRAM end", CMD_READ, (0x20081FF0, 64), None, 64),
          ("READ with wrong length", CMD_READ, (info["heap_start"], 64), None, 32),

@@ -30,6 +30,9 @@ pico_call_on_kstack:
         msr     psp, r3
         mrs     r4, control
         orr     r4, r4, #2              /* CONTROL.SPSEL = 1：スレッドモードで PSP を使う */
+        /* CONTROL.FPCA = 0：浮動小数点の文脈を持たずに始める。上の vpush で 1 になっている。
+         * 1 のままだと、割り込みのたびに PSP へ積む例外フレームが 32 バイトから 104 バイトになる */
+        bic     r4, r4, #4
         msr     control, r4
         isb
         orr     r4, r0, #1              /* Thumb 命令の関数として呼ぶ（最下位ビットを 1 にする） */

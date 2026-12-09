@@ -2,7 +2,8 @@
  *
  * EXEC で呼ぶテスト用の関数。ファームウェアとは別にビルドし、
  * カーネルの機械語の領域（0x20014000）に書き込んで呼ぶ。
- * どの関数も、引数を 2 つ受け取り、32 ビットの値を返す（AAPCS32 では r0、r1、r0）。
+ * どの関数も、引数を 2 つ受け取り、32 ビットの値を返す。
+ * 引数と返り値のレジスタは、Arm（AAPCS32）では r0、r1、r0、RISC-V（psABI）では a0、a1、a0。
  */
 #include <stdint.h>
 
@@ -33,7 +34,7 @@ sum_words (uint32_t addr, uint32_t n)
   return s;
 }
 
-/* 浮動小数点の演算（Cortex-M33 の FPU を使う） */
+/* 浮動小数点の演算（Cortex-M33 は FPU、Hazard3 は libgcc のソフトウェアの演算を使う） */
 uint32_t
 float_ratio (uint32_t a, uint32_t b)
 {
@@ -53,19 +54,33 @@ recurse (uint32_t depth, uint32_t b)
   return recurse (depth - 1, b) + buf[0];
 }
 
-/* 未定義の命令（UsageFault の UNDEFINSTR） */
+/* 未定義の命令（Arm は UsageFault の UNDEFINSTR、RISC-V は mcause 2） */
 uint32_t
 undefined_insn (uint32_t a, uint32_t b)
 {
   (void)a, (void)b;
+#if defined(__riscv)
+  __asm volatile ("unimp");
+#else
   __asm volatile ("udf #0");
+#endif
   return 0;
 }
 
-/* 何もない番地からの読み出し（BusFault） */
+/* 何もない番地からの読み出し（Arm は BusFault、RISC-V は mcause 5） */
 uint32_t
 bad_load (uint32_t a, uint32_t b)
 {
   (void)a, (void)b;
   return *(volatile uint32_t *)0x30000000u;
+}
+
+/* n 回まわって b を返す。スタックを使わない。
+ * 実行中に USB の割り込みが入ったとき、割り込みがどのスタックを使うかを見る */
+uint32_t
+spin (uint32_t n, uint32_t b)
+{
+  while (n--)
+    __asm volatile ("" : : : "memory");
+  return b;
 }

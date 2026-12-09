@@ -308,6 +308,8 @@ option(ENABLE_PROXY_DEVICE_INTEROP "Enable OpenGL- or EGL-interop with the proxy
 
 option(ENABLE_ALMAIF_DEVICE "Enable the generic hardware accelerator device driver." OFF)
 
+option(ENABLE_PICO "Enable the Raspberry Pi Pico 2 (RP2350) device driver. Requires libusb-1.0." OFF)
+
 option(KERNEL_CACHE_DEFAULT "Default value for the kernel compile cache. If disabled, pocl will still use kernel cache for intermediate compilation files, but will clean up them on exit. You can still enable keeping the files it at runtime with an env var." ON)
 
 option(ENABLE_REMOTE_SERVER "Build the 'pocld' server daemon for the remote driver" OFF)
@@ -1933,6 +1935,12 @@ endif()
 
 ####################################################################
 
+if(ENABLE_PICO)
+  pkg_check_modules(LIBUSB REQUIRED IMPORTED_TARGET libusb-1.0)
+  set(BUILD_PICO 1)
+  set(OCL_DRIVERS "${OCL_DRIVERS} pico")
+endif()
+
 if(ENABLE_REMOTE_CLIENT)
   set(BUILD_REMOTE_CLIENT 1)
   set(OCL_TARGETS "${OCL_TARGETS} remote")
@@ -2914,6 +2922,7 @@ MESSAGE(STATUS "ENABLE_TCE: ${ENABLE_TCE}")
 MESSAGE(STATUS "ENABLE_TCEMC: ${ENABLE_TCEMC}")
 MESSAGE(STATUS "ENABLE_HSA: ${ENABLE_HSA}")
 MESSAGE(STATUS "ENABLE_ALMAIF_DEVICE: ${ENABLE_ALMAIF_DEVICE}")
+MESSAGE(STATUS "ENABLE_PICO: ${ENABLE_PICO}")
 MESSAGE(STATUS "ENABLE_CUDA: ${ENABLE_CUDA}")
 MESSAGE(STATUS "ENABLE_CUDNN: ${ENABLE_CUDNN}")
 MESSAGE(STATUS "ENABLE_HOST_CPU_DEVICES: ${ENABLE_HOST_CPU_DEVICES}")

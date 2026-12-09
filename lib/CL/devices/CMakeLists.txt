@@ -66,6 +66,15 @@ if(BUILD_ALMAIF)
     "$<TARGET_OBJECTS:pocl-devices-almaif>")
 endif()
 
+if(BUILD_PICO)
+  add_subdirectory("pico")
+  set(POCL_DEVICES_OBJS "${POCL_DEVICES_OBJS}"
+    "$<TARGET_OBJECTS:pocl-devices-pico>")
+  if(NOT ENABLE_LOADABLE_DRIVERS)
+    list(APPEND POCL_DEVICES_LINK_LIST PkgConfig::LIBUSB)
+  endif()
+endif()
+
 if(BUILD_TBB)
   add_subdirectory("tbb")
   set(POCL_DEVICES_OBJS "${POCL_DEVICES_OBJS}"

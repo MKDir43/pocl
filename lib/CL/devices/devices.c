@@ -108,6 +108,10 @@
 #include "remote/remote.h"
 #endif
 
+#ifdef BUILD_PICO
+#include "pico/pico.h"
+#endif
+
 #define MAX_DEV_NAME_LEN 64
 
 #ifndef PATH_MAX
@@ -188,6 +192,9 @@ static init_device_ops pocl_devices_init_ops[] = {
 #ifdef BUILD_REMOTE_CLIENT
   INIT_DEV (remote),
 #endif
+#ifdef BUILD_PICO
+  INIT_DEV (pico),
+#endif
 };
 
 #define POCL_NUM_DEVICE_TYPES (sizeof(pocl_devices_init_ops) / sizeof((pocl_devices_init_ops)[0]))
@@ -225,6 +232,9 @@ char pocl_device_types[POCL_NUM_DEVICE_TYPES][33] = {
 #endif
 #ifdef BUILD_REMOTE_CLIENT
   "remote",
+#endif
+#ifdef BUILD_PICO
+  "pico",
 #endif
 };
 

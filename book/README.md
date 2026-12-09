@@ -15,6 +15,7 @@ PoCL 7.2（タグ `v7.2`）をもとに、章ごとにブランチを分けて�
 | `book/ch04` | 第4章 既存ドライバを読む | `book/ch04/`：メモリ領域のアドレスを調べるサンプル、`cuda` をビルドするコンテナ |
 | `book/ch07` | 第7章 低レイヤのコマンドでPicoに触る | `book/ch07/`：picotoolとPICOBOOTのスクリプト、SRAMで動くファームウェア |
 | `book/ch08` | 第8章 デバイスランタイムの実装 | `pico-firmware/`：Pico 2のファームウェア（Arm版とRISC-V版）、`book/ch08/`：試験のスクリプト |
+| `book/ch09` | 第9章 PoCLデバイスドライバの実装 | `lib/CL/devices/pico/`：PC側の `pico` ドライバ、`book/ch09/`：バッファを試すサンプル、libusb入りのコンテナ |
 
 `pico` ブランチは、最新の章のブランチと同じ内容にします。
 

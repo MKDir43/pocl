@@ -63,12 +63,44 @@ find_picos (libusb_device **all, ssize_t n, libusb_device **found)
   return k;
 }
 
+/* 機器の場所を "バス-ポート.ポート" の形で書く。lsusb -t と同じ番号 */
+static void
+device_path (libusb_device *dev, char *buf, size_t size)
+{
+  uint8_t ports[8];
+  int np = libusb_get_port_numbers (dev, ports, sizeof (ports));
+  int len = snprintf (buf, size, "%u-", libusb_get_bus_number (dev));
+  for (int i = 0; i < np && len < (int)size; i++)
+    len += snprintf (buf + len, size - len, i ? ".%u" : "%u", ports[i]);
+}
+
+/* 開いてインターフェースを手に入れる。他のプロセスが使っていれば、
+ * libusb_claim_interface() が LIBUSB_ERROR_BUSY を返す */
+static int
+open_and_claim (libusb_device *dev, libusb_device_handle **h)
+{
+  int r = libusb_open (dev, h);
+  if (r != 0)
+    return r;
+  r = libusb_claim_interface (*h, PICO_USB_INTERFACE);
+  if (r != 0)
+    {
+      libusb_close (*h);
+      *h = NULL;
+    }
+  return r;
+}
+
+/* probe で使えた機器の場所。init の index は、この表の添字 */
+static char usable[PICO_USB_MAX_DEVICES][32];
+static unsigned num_usable;
+
 unsigned
 pico_usb_count (void)
 {
   libusb_device **all, *found[PICO_USB_MAX_DEVICES];
-  unsigned count = 0;
 
+  num_usable = 0;
   if (init_context () != 0)
     return 0;
   ssize_t n = libusb_get_device_list (usb_ctx, &all);
@@ -78,21 +110,23 @@ pico_usb_count (void)
   unsigned k = find_picos (all, n, found);
   for (unsigned i = 0; i < k; i++)
     {
-      /* 開けない機器（権限がない）は数えない */
+      /* init で開けない機器を数えると、PoCL の初期化の全体が失敗する。
+       * そのため、ここで一度インターフェースを手に入れてみて、使える機器だけを数える */
+      char path[32];
       libusb_device_handle *h;
-      int r = libusb_open (found[i], &h);
+      device_path (found[i], path, sizeof (path));
+      int r = open_and_claim (found[i], &h);
       if (r == 0)
         {
+          libusb_release_interface (h, PICO_USB_INTERFACE);
           libusb_close (h);
-          count++;
+          memcpy (usable[num_usable++], path, sizeof (path));
         }
       else
-        POCL_MSG_WARN ("pico: cannot open a device on bus %u: %s\n",
-                       libusb_get_bus_number (found[i]),
-                       libusb_error_name (r));
+        POCL_MSG_WARN ("pico %s: skipped: %s\n", path, libusb_error_name (r));
     }
   libusb_free_device_list (all, 1);
-  return count;
+  return num_usable;
 }
 
 int
@@ -102,37 +136,30 @@ pico_usb_open (unsigned index, pico_usb_t *u)
   int r;
 
   memset (u, 0, sizeof (*u));
+  if (index >= num_usable)
+    return LIBUSB_ERROR_NO_DEVICE;
   if ((r = init_context ()) != 0)
     return r;
   ssize_t n = libusb_get_device_list (usb_ctx, &all);
   if (n < 0)
     return (int)n;
 
+  /* probe で数えた場所の機器を開く */
   unsigned k = find_picos (all, n, found);
   r = LIBUSB_ERROR_NO_DEVICE;
-  if (index < k)
+  for (unsigned i = 0; i < k; i++)
     {
-      uint8_t ports[8];
-      int np = libusb_get_port_numbers (found[index], ports, sizeof (ports));
-      int len = snprintf (u->path, sizeof (u->path), "%u-",
-                          libusb_get_bus_number (found[index]));
-      for (int i = 0; i < np && len < (int)sizeof (u->path); i++)
-        len += snprintf (u->path + len, sizeof (u->path) - len,
-                         i ? ".%u" : "%u", ports[i]);
-      r = libusb_open (found[index], &u->handle);
+      device_path (found[i], u->path, sizeof (u->path));
+      if (strcmp (u->path, usable[index]) == 0)
+        {
+          r = open_and_claim (found[i], &u->handle);
+          break;
+        }
     }
   libusb_free_device_list (all, 1);
   if (r != 0)
     return r;
 
-  /* 他のプロセスが使っていれば、ここで LIBUSB_ERROR_BUSY になる */
-  r = libusb_claim_interface (u->handle, PICO_USB_INTERFACE);
-  if (r != 0)
-    {
-      libusb_close (u->handle);
-      u->handle = NULL;
-      return r;
-    }
   /* 前のプロセスが、コマンドの 3 段の途中で終わったかもしれない。
    * バスリセットで、ファームウェアの送受信の状態を初めに戻す（第 8 章）。
    * インターフェースを手に入れてから送るので、他のプロセスの邪魔はしない */

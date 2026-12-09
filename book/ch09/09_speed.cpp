@@ -4,6 +4,7 @@
 // 続けて、デバイスの中のコピーにかかる時間を、イベントの時刻で測る。
 #include "../ch02/common.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 

@@ -308,7 +308,8 @@ option(ENABLE_PROXY_DEVICE_INTEROP "Enable OpenGL- or EGL-interop with the proxy
 
 option(ENABLE_ALMAIF_DEVICE "Enable the generic hardware accelerator device driver." OFF)
 
-option(ENABLE_PICO "Enable the Raspberry Pi Pico 2 (RP2350) device driver. Requires libusb-1.0." OFF)
+option(ENABLE_PICO
+  "Enable the Raspberry Pi Pico 2 (RP2350) device driver (needs libusb-1.0)" OFF)
 
 option(KERNEL_CACHE_DEFAULT "Default value for the kernel compile cache. If disabled, pocl will still use kernel cache for intermediate compilation files, but will clean up them on exit. You can still enable keeping the files it at runtime with an env var." ON)
 

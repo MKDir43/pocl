@@ -5,6 +5,8 @@
 // POCL_DEBUG=memory を付けると、ドライバが SRAM を割り当てる時点が分かる。
 #include "../ch02/common.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 

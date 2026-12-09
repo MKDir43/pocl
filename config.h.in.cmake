@@ -9,7 +9,6 @@
 #cmakedefine BUILD_TBB
 #cmakedefine BUILD_PTHREAD
 #cmakedefine BUILD_ALMAIF
-
 #cmakedefine BUILD_PICO
 #cmakedefine BUILD_VULKAN
 #cmakedefine BUILD_LEVEL0

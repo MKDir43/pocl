@@ -9,6 +9,8 @@
 #include "hardware/structs/sysinfo.h"
 #include "pico/bootrom.h"
 
+#include "copy.h"
+#include "exec.h"
 #include "memmap.h"
 #include "protocol.h"
 #include "usb_dev.h"
@@ -64,12 +66,14 @@ fill_info (struct pocl_pico_info *info)
   info->local0_start = POCL_PICO_LOCAL0_START;
   info->local1_start = POCL_PICO_LOCAL1_START;
   info->local_size = POCL_PICO_LOCAL_SIZE;
+  info->kstack_size = POCL_PICO_KSTACK_SIZE;
 }
 
 static bool
-send_status (const struct pocl_pico_cmd *cmd, uint32_t status, uint32_t result)
+send_status (const struct pocl_pico_cmd *cmd, uint32_t status, uint32_t result,
+             uint32_t aux)
 {
-  struct pocl_pico_status_packet st = { cmd->token, status, result, 0 };
+  struct pocl_pico_status_packet st = { cmd->token, status, result, aux };
   return usbd_bulk_write (&st, sizeof (st));
 }
 
@@ -80,7 +84,8 @@ handle (const struct pocl_pico_cmd *cmd)
 {
   uint32_t len = cmd->transfer_length;
   bool in = cmd->cmd_id & 0x80;
-  uint32_t status = POCL_PICO_OK, result = 0;
+  uint32_t status = POCL_PICO_OK, result = 0, aux = 0;
+  bool exec = false, copy = false;
   const void *src = NULL; /* IN のデータ */
   void *dst = NULL;       /* OUT のデータの書き込み先 */
   struct pocl_pico_info info;
@@ -88,7 +93,7 @@ handle (const struct pocl_pico_cmd *cmd)
   if (cmd->magic != POCL_PICO_MAGIC)
     {
       /* transfer_length も信用できないので、データの段を省いて誤りを返す */
-      send_status (cmd, POCL_PICO_ERR_MAGIC, 0);
+      send_status (cmd, POCL_PICO_ERR_MAGIC, 0, 0);
       return;
     }
 
@@ -123,6 +128,26 @@ handle (const struct pocl_pico_cmd *cmd)
       if (len)
         status = POCL_PICO_ERR_LENGTH;
       break;
+    case POCL_PICO_CMD_EXEC: /* args: 関数の番地、コア（0 か 1）、引数 2 つ */
+      if (len)
+        status = POCL_PICO_ERR_LENGTH;
+      else if (!in_range (cmd->args[0], 2, POCL_PICO_CODE_START, POCL_PICO_CODE_END))
+        status = POCL_PICO_ERR_ADDRESS;
+      else if (cmd->args[1] > 1)
+        status = POCL_PICO_ERR_COMMAND;
+      else
+        exec = true;
+      break;
+    case POCL_PICO_CMD_COPY: /* args: 書き込み先、読み出し元、大きさ、方法 */
+      if (len)
+        status = POCL_PICO_ERR_LENGTH;
+      else if (!writable (cmd->args[0], cmd->args[2]) || !readable (cmd->args[1], cmd->args[2]))
+        status = POCL_PICO_ERR_ADDRESS;
+      else if (cmd->args[3] > POCL_PICO_COPY_DMA)
+        status = POCL_PICO_ERR_COMMAND;
+      else
+        copy = true;
+      break;
     default:
       status = POCL_PICO_ERR_COMMAND;
       break;
@@ -134,7 +159,18 @@ handle (const struct pocl_pico_cmd *cmd)
       if (!ok)
         return; /* ホストが接続をやり直した */
     }
-  if (!send_status (cmd, status, result))
+  if (exec)
+    {
+      struct exec_result r
+          = cmd->args[1] ? exec_on_core1 (cmd->args[0], cmd->args[2], cmd->args[3])
+                         : exec_here (cmd->args[0], cmd->args[2], cmd->args[3]);
+      status = r.status;
+      result = r.result;
+      aux = r.aux;
+    }
+  if (copy)
+    result = copy_mem (cmd->args[0], cmd->args[1], cmd->args[2], cmd->args[3]);
+  if (!send_status (cmd, status, result, aux))
     return;
 
   if (cmd->cmd_id == POCL_PICO_CMD_REBOOT && status == POCL_PICO_OK)
@@ -145,6 +181,9 @@ handle (const struct pocl_pico_cmd *cmd)
 int
 main (void)
 {
+  exec_init_core ();
+  exec_launch_core1 ();
+  copy_init ();
   usbd_init ();
   for (;;)
     {

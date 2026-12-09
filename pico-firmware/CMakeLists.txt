@@ -6,10 +6,11 @@ include(pico_sdk_import.cmake)
 project(pocl_pico_fw C CXX ASM)
 pico_sdk_init()
 
-add_executable(pocl_pico_fw main.c usb_dev.c)
+add_executable(pocl_pico_fw main.c usb_dev.c exec.c exec_arm.S copy.c)
 target_include_directories(pocl_pico_fw PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 target_link_libraries(pocl_pico_fw
-  pico_runtime hardware_clocks hardware_irq hardware_resets hardware_sync pico_bootrom)
+  pico_runtime pico_multicore hardware_clocks hardware_dma hardware_timer hardware_irq hardware_resets hardware_sync
+  pico_bootrom)
 
 # フラッシュを使わず、SRAM に置いて SRAM から実行する（第 7 章）
 pico_set_binary_type(pocl_pico_fw no_flash)

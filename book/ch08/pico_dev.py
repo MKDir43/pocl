@@ -18,14 +18,18 @@ MAGIC = 0x4C434F50
 
 CMD_REBOOT = 0x02
 CMD_WRITE = 0x05
+CMD_EXEC = 0x08
+CMD_COPY = 0x10
 CMD_READ = 0x84
 CMD_GET_INFO = 0x8B
 
-STATUS = {0: "OK", 1: "ERR_MAGIC", 2: "ERR_COMMAND", 3: "ERR_ADDRESS", 4: "ERR_LENGTH"}
+COPY_CPU, COPY_DMA = 0, 1
+
+STATUS = {0: "OK", 1: "ERR_MAGIC", 2: "ERR_COMMAND", 3: "ERR_ADDRESS", 4: "ERR_LENGTH", 5: "ERR_FAULT"}
 
 INFO_FIELDS = ("magic protocol_version arch chip_rev clk_sys_hz fw_start fw_used_end fw_limit "
                "stack0_bottom stack0_top stack1_bottom stack1_top code_start code_end "
-               "heap_start heap_end local0_start local1_start local_size").split()
+               "heap_start heap_end local0_start local1_start local_size kstack_size").split()
 
 
 class PicoError(Exception):
@@ -58,9 +62,10 @@ class PicoDevice:
             else:
                 self.dev.write(EP_OUT, data, self.timeout)
         st = bytes(self.dev.read(EP_IN, 64, self.timeout))
-        token, status, result, _ = struct.unpack("<IIII", st)
+        token, status, result, aux = struct.unpack("<IIII", st)
         if token != self.token - 1:
             raise PicoError(f"token {token} != {self.token - 1}")
+        self.aux = aux
         return status, result, received
 
     def checked(self, *a, **kw):
@@ -78,6 +83,15 @@ class PicoDevice:
 
     def write(self, addr, data):
         self.checked(CMD_WRITE, (addr, len(data)), data=data)
+
+    def exec(self, fn, core=0, a0=0, a1=0):
+        """fn(a0, a1) を呼び、(状態, 結果の値, aux) を返す"""
+        status, result, _ = self.command(CMD_EXEC, (fn, core, a0, a1))
+        return status, result, self.aux
+
+    def copy(self, dst, src, size, method=COPY_DMA):
+        """デバイスの中でコピーし、かかった時間（マイクロ秒）を返す"""
+        return self.checked(CMD_COPY, (dst, src, size, method))[0]
 
     def reboot_bootsel(self):
         self.checked(CMD_REBOOT)

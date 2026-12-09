@@ -7,7 +7,7 @@
 """
 import os
 
-from pico_dev import CMD_READ, CMD_WRITE, STATUS, PicoDevice
+from pico_dev import CMD_COPY, CMD_EXEC, CMD_READ, CMD_WRITE, STATUS, PicoDevice
 
 d = PicoDevice()
 info = d.info()
@@ -42,6 +42,9 @@ cases = (("WRITE into firmware", CMD_WRITE, (info["fw_start"], 64), bytes(64), 0
          ("WRITE past heap end", CMD_WRITE, (info["heap_end"] - 32, 64), bytes(64), 0),
          ("READ past SRAM end", CMD_READ, (0x20081FF0, 64), None, 64),
          ("READ with wrong length", CMD_READ, (info["heap_start"], 64), None, 32),
+         ("EXEC outside code", CMD_EXEC, (info["heap_start"], 0, 0, 0), None, 0),
+         ("EXEC on core 2", CMD_EXEC, (info["code_start"], 2, 0, 0), None, 0),
+         ("COPY into firmware", CMD_COPY, (info["fw_start"], info["heap_start"], 64, 1), None, 0),
          ("unknown command 0x7f", 0x7F, (), None, 0))
 for label, cmd, args, data, in_len in cases:
     status, _, got = d.command(cmd, args, data=data, in_len=in_len)
